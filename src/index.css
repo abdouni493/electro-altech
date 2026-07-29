@@ -1,0 +1,169 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* ElectroPro — appliance retail palette: steel navy · electric blue · voltage amber */
+  --steel-900: #0a1b2e;
+  --steel-700: #123a5c;
+  --steel-600: #3d6488;
+  --steel-500: #0c7bc4;
+  --steel-300: #79c7f2;
+  --steel-200: #c0e4f9;
+  --steel-50: #eaf3fa;
+  --steel-25: #f7fbfe;
+  --volt: #f59e0b;
+  --volt-light: #fcd34d;
+  --eco: #0ea47a;
+  --alert: #e23d4e;
+  --ink: #0d1b2a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', 'Cairo', system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(135deg, #f7fbfe 0%, #eaf3fa 55%, #e2eff9 100%);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html[dir='rtl'] body {
+  font-family: 'Cairo', 'Inter', sans-serif;
+}
+
+/* Brushed-steel + circuit sheen used on dark brand surfaces (sidebar, login). */
+.tech-sheen {
+  position: relative;
+}
+.tech-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.75;
+  background-image:
+    /* cool highlight from the top-right, like light on a steel panel */
+    radial-gradient(120% 80% at 82% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
+    /* electric cyan glow at the base */
+      radial-gradient(75% 60% at 10% 100%, rgba(34, 211, 238, 0.3) 0%, rgba(34, 211, 238, 0) 62%),
+    radial-gradient(60% 60% at 96% 88%, rgba(12, 123, 196, 0.28) 0%, rgba(12, 123, 196, 0) 60%),
+    /* fine circuit grid */
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.045) 0px,
+        rgba(255, 255, 255, 0.045) 1px,
+        transparent 1px,
+        transparent 26px
+      ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.045) 0px,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px,
+      transparent 26px
+    );
+  mix-blend-mode: screen;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(121, 199, 242, 0.1);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #79c7f2, #0c7bc4);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #0c7bc4, #0b3455);
+  background-clip: padding-box;
+}
+
+@layer components {
+  .glass {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  /* Appliance-panel card: crisp white face, cool border, soft ambient shadow. */
+  .card-panel {
+    background: linear-gradient(145deg, #ffffff 0%, #f7fbfe 100%);
+    box-shadow: 0 4px 20px rgba(10, 27, 46, 0.08);
+    border: 1px solid rgba(121, 199, 242, 0.3);
+  }
+
+  /* Accent rail across the top of a panel — mimics an appliance status strip. */
+  .card-rail {
+    position: relative;
+    overflow: hidden;
+  }
+  .card-rail::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #0a5f9e 0%, #0ea5e9 45%, #22d3ee 70%, #f59e0b 100%);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #0a5f9e 0%, #0ea5e9 100%);
+    color: #fff;
+  }
+
+  .input-app {
+    @apply w-full rounded-xl border border-steel-300/50 bg-white/85 px-4 py-2.5 text-sm text-ink outline-none transition focus:border-steel-500 focus:ring-2 focus:ring-steel-500/25 placeholder:text-steel-600/40;
+  }
+
+  .label-app {
+    @apply mb-1.5 block text-sm font-medium text-steel-600;
+  }
+
+  .text-display {
+    font-family: 'Sora', 'Inter', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .text-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Print styles for invoices / reports / payment histories */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
