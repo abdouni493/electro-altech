@@ -12,10 +12,10 @@ export type LoginOutcome =
   | { ok: false; reason: 'credentials' | 'offline' }
 
 /** Why creating the administrator failed — drives the message on the login page. */
-export type CreateAdminError = 'exists' | 'taken' | 'refused' | 'unknown'
+export type CreateAdminError = 'offline' | 'exists' | 'taken' | 'refused' | 'unknown'
 
 export type CreateAdminOutcome =
-  | { ok: true; user: AppUser; source: 'supabase' | 'local' }
+  | { ok: true; user: AppUser }
   | { ok: false; reason: CreateAdminError; message?: string }
 
 interface AuthState {
@@ -91,9 +91,11 @@ export const useAuthStore = create<AuthState>()(
           set({ remoteAdminExists: exists })
           return exists
         } catch {
-          // Offline or schema not migrated yet — fall back to the local check.
-          set({ remoteAdminExists: null })
-          return null
+          // Offline, or the schema is not migrated yet. A previously confirmed
+          // administrator stays confirmed: the answer is persisted, so a flaky
+          // connection must not make the create-admin option reappear.
+          set((s) => ({ remoteAdminExists: s.remoteAdminExists === true ? true : null }))
+          return get().remoteAdminExists
         }
       },
 
@@ -166,9 +168,53 @@ export const useAuthStore = create<AuthState>()(
         return { ok: false, reason: 'credentials' }
       },
 
+      /**
+       * Create the very first administrator, in Supabase.
+       *
+       * Supabase is the only source of truth here: the account has to exist
+       * there before this reports success, because success is what hides the
+       * option on the login page. A local-only administrator would hide it
+       * while nobody could sign in from another browser or workstation — so
+       * when Supabase cannot be reached we fail with `offline` and leave the
+       * option in place. (Signing in stays local-first: see `login`.)
+       */
       createAdmin: async ({ fullName, username, email, password }) => {
+        let exists: boolean
+        try {
+          exists = Boolean(await db.auth.adminExists())
+        } catch (e) {
+          // Offline, or electropro_supabase.sql has not been run on the project.
+          console.warn(
+            '[ElectroPro] Supabase injoignable, création du compte admin impossible:',
+            e instanceof Error ? e.message : e,
+          )
+          return { ok: false, reason: 'offline' }
+        }
+
+        if (exists) {
+          set({ remoteAdminExists: true })
+          return { ok: false, reason: 'exists' }
+        }
+
+        let remoteId: string
+        try {
+          remoteId = await db.auth.createAccount({
+            email,
+            password,
+            fullName,
+            username,
+            role: 'Administrateur',
+            permissions: 'ALL',
+            isAdmin: true,
+          })
+        } catch (e) {
+          const message = e instanceof Error ? e.message : String(e)
+          console.warn('[ElectroPro] création du compte admin refusée:', message)
+          return { ok: false, reason: classifyCreateError(message), message }
+        }
+
         const user: AppUser = {
-          id: uid('user'),
+          id: remoteId || uid('user'),
           fullName,
           username,
           email,
@@ -177,64 +223,24 @@ export const useAuthStore = create<AuthState>()(
           permissions: 'ALL',
         }
 
-        // Is the Supabase schema reachable? When it is, the account MUST be
-        // created there — reporting success on a failed call would hide the
-        // button while no administrator actually exists.
-        let remoteReady = false
+        // The account exists from here on; a failed auto sign-in must not undo
+        // that, so it only affects the `online` flag.
         try {
-          const exists = Boolean(await db.auth.adminExists())
-          remoteReady = true
-          if (exists) {
-            set({ remoteAdminExists: true })
-            return { ok: false, reason: 'exists' }
-          }
-        } catch {
-          remoteReady = false // offline, or electropro_supabase.sql not run yet
+          await supabase.auth.signInWithPassword({ email, password })
+          set({ online: true })
+        } catch (e) {
+          console.warn(
+            '[ElectroPro] compte admin créé, connexion automatique impossible:',
+            e instanceof Error ? e.message : e,
+          )
         }
 
-        if (remoteReady) {
-          let remoteId: string
-          try {
-            remoteId = await db.auth.createAccount({
-              email,
-              password,
-              fullName,
-              username,
-              role: 'Administrateur',
-              permissions: 'ALL',
-              isAdmin: true,
-            })
-          } catch (e) {
-            const message = e instanceof Error ? e.message : String(e)
-            console.warn('[ElectroPro] création du compte admin refusée:', message)
-            return { ok: false, reason: classifyCreateError(message), message }
-          }
-
-          if (remoteId) user.id = remoteId
-          // The account now exists; a failed sign-in must not undo that.
-          try {
-            await supabase.auth.signInWithPassword({ email, password })
-            set({ online: true })
-          } catch (e) {
-            console.warn(
-              '[ElectroPro] compte admin créé, connexion automatique impossible:',
-              e instanceof Error ? e.message : e,
-            )
-          }
-          set((s) => ({
-            users: [
-              ...s.users.filter((u) => u.email.toLowerCase() !== email.toLowerCase()),
-              user,
-            ],
-            currentUser: user,
-            remoteAdminExists: true,
-          }))
-          return { ok: true, user, source: 'supabase' }
-        }
-
-        // Supabase unavailable → local administrator so the shop can keep working.
-        set((s) => ({ users: [...s.users, user], currentUser: user, online: false }))
-        return { ok: true, user, source: 'local' }
+        set((s) => ({
+          users: [...s.users.filter((u) => u.email.toLowerCase() !== email.toLowerCase()), user],
+          currentUser: user,
+          remoteAdminExists: true,
+        }))
+        return { ok: true, user }
       },
 
       logout: async () => {
@@ -258,7 +264,14 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'electropro-auth',
-      partialize: (s) => ({ users: s.users, currentUser: s.currentUser }) as AuthState,
+      partialize: (s) =>
+        ({
+          users: s.users,
+          currentUser: s.currentUser,
+          // Remembered so the create-admin option stays hidden after a reload
+          // even when Supabase cannot be reached to re-confirm.
+          remoteAdminExists: s.remoteAdminExists,
+        }) as AuthState,
     },
   ),
 )

@@ -44,7 +44,6 @@ export const Login = () => {
   const createAdmin = useAuthStore((s) => s.createAdmin)
   const checkAdminExists = useAuthStore((s) => s.checkAdminExists)
   const remoteAdminExists = useAuthStore((s) => s.remoteAdminExists)
-  const users = useAuthStore((s) => s.users)
   const [showCreate, setShowCreate] = useState(false)
   const [busy, setBusy] = useState(false)
   const [checking, setChecking] = useState(true)
@@ -63,12 +62,12 @@ export const Login = () => {
   }, [checkAdminExists])
 
   /**
-   * Show the "Créer un compte Admin" button only while no administrator exists.
-   * Supabase is authoritative; when it cannot be reached we fall back to the
-   * local mirror so a brand-new offline install can still be set up.
+   * Show the "Créer un compte Admin" button until Supabase confirms an
+   * administrator exists. Only a confirmed `true` hides it: while the answer is
+   * unknown the offer stays up, and the attempt then fails with a clear
+   * "Supabase injoignable" message rather than silently doing nothing.
    */
-  const canCreateAdmin =
-    !checking && (remoteAdminExists === null ? users.length === 0 : !remoteAdminExists)
+  const canCreateAdmin = !checking && remoteAdminExists !== true
 
   // Collapse the form as soon as it must no longer be offered.
   useEffect(() => {
@@ -121,22 +120,24 @@ export const Login = () => {
     if (!result.ok) {
       // The account was NOT created — keep the button and the form visible.
       toast.error(
-        result.reason === 'exists'
-          ? t('adminAlreadyExists')
-          : result.reason === 'taken'
-            ? t('adminIdentifierTaken')
-            : result.reason === 'refused'
-              ? t('createAdminRefused')
-              : t('createAdminFailed'),
+        result.reason === 'offline'
+          ? t('createAdminOffline')
+          : result.reason === 'exists'
+            ? t('adminAlreadyExists')
+            : result.reason === 'taken'
+              ? t('adminIdentifierTaken')
+              : result.reason === 'refused'
+                ? t('createAdminRefused')
+                : t('createAdminFailed'),
       )
       return
     }
 
-    // Created correctly: `remoteAdminExists` / `users` now hide the button.
+    // Created correctly in Supabase: `remoteAdminExists` is now true, which
+    // hides the button for good — on this browser and on every other one.
     setShowCreate(false)
     createForm.reset()
     toast.success(t('accountCreated'))
-    if (result.source === 'local') toast(t('accountCreatedLocal'), { icon: '📴' })
     navigate('/dashboard')
   }
 

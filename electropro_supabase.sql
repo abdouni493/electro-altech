@@ -1851,7 +1851,8 @@ grant execute on all functions in schema public to authenticated;
 -- 11. DONNÉES INITIALES
 --     · paramètres du magasin
 --     · référentiels catégories / marques / rôles (électroménager)
---     · COMPTE ADMINISTRATEUR + COMPTES EMPLOYÉS (connexion directe)
+--     · AUCUN COMPTE : le premier administrateur est créé depuis l'écran de
+--       connexion (§11.1), les employés depuis la page « Employés » (§11.2)
 -- ============================================================================
 
 insert into public.store_settings (id, name, description, currency)
@@ -1874,90 +1875,30 @@ insert into public.roles (name) values
 on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
--- 11.1 COMPTE ADMINISTRATEUR
---      Identifiants : admin@electropro.dz  /  ElectroPro@2026
---      (également connectable avec le nom d'utilisateur « admin »)
---      ⚠️  Changez ce mot de passe depuis Paramètres → Mon Compte.
--- ----------------------------------------------------------------------------
-select public.create_app_account(
-  'admin@electropro.dz',
-  'ElectroPro@2026',
-  'Administrateur ElectroPro',
-  'admin',
-  'Administrateur',
-  '"ALL"'::jsonb,
-  true,
-  null
-);
-
--- ----------------------------------------------------------------------------
--- 11.2 COMPTES EMPLOYÉS — chacun avec ses permissions par module/action
+-- 11.1 COMPTES — CE SCRIPT N'EN CRÉE AUCUN, VOLONTAIREMENT
+--
+--      Le projet démarre sans aucun compte : `admin_exists()` renvoie donc
+--      `false`, et l'écran de connexion affiche « Créer un compte Admin ».
+--      Le premier administrateur est créé là, avec VOS identifiants ; le
+--      bouton disparaît ensuite définitivement (voir §12).
+--
+--      `create_app_account` n'autorise ce provisionnement sans session que
+--      tant qu'aucun administrateur n'existe (§10) ; après cela, seul un
+--      administrateur connecté peut créer des comptes depuis « Employés ».
+--
+--      ⚠️  N'écrivez aucun compte de démonstration ici : ce fichier est
+--      versionné dans Git, tout mot de passe ajouté serait public. Pour
+--      nettoyer un projet où les anciens comptes de démo ont déjà été créés,
+--      exécutez scripts/reset-demo-accounts.sql.
 -- ----------------------------------------------------------------------------
 
--- Caissier — encaissement, ventes et suivi des versements clients
-insert into public.workers (id, full_name, role, phone, has_salary, salary_type,
-                            salary_amount, has_account, email, username, permissions,
-                            start_date, active)
-values ('w-caissier', 'Caissier ElectroPro', 'Caissier', '', true, 'monthly', 40000,
-        true, 'caissier@electropro.dz', 'caissier',
-        jsonb_build_object(
-          'dashboard', jsonb_build_object('enabled', true,  'actions', jsonb_build_array('view')),
-          'pos',       jsonb_build_object('enabled', true,  'actions', jsonb_build_array('view','create','print')),
-          'sales',     jsonb_build_object('enabled', true,  'actions', jsonb_build_array('view','print','pay')),
-          'clients',   jsonb_build_object('enabled', true,  'actions', jsonb_build_array('view','create','edit','print','pay')),
-          'caisse',    jsonb_build_object('enabled', true,  'actions', jsonb_build_array('view'))
-        ),
-        current_date, true)
-on conflict (id) do nothing;
-
-select public.create_app_account(
-  'caissier@electropro.dz', 'Caisse@2026', 'Caissier ElectroPro', 'caissier', 'Caissier',
-  (select permissions from public.workers where id = 'w-caissier'),
-  false, 'w-caissier'
-);
-
--- Vendeur — conseil client, ventes et consultation du stock
-insert into public.workers (id, full_name, role, phone, has_salary, salary_type,
-                            salary_amount, has_account, email, username, permissions,
-                            start_date, active)
-values ('w-vendeur', 'Vendeur ElectroPro', 'Vendeur', '', true, 'monthly', 38000,
-        true, 'vendeur@electropro.dz', 'vendeur',
-        jsonb_build_object(
-          'dashboard', jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view')),
-          'stock',     jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view')),
-          'pos',       jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','create','print')),
-          'sales',     jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','print')),
-          'clients',   jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','create','edit'))
-        ),
-        current_date, true)
-on conflict (id) do nothing;
-
-select public.create_app_account(
-  'vendeur@electropro.dz', 'Vente@2026', 'Vendeur ElectroPro', 'vendeur', 'Vendeur',
-  (select permissions from public.workers where id = 'w-vendeur'),
-  false, 'w-vendeur'
-);
-
--- Magasinier — réception marchandise, stock et fournisseurs
-insert into public.workers (id, full_name, role, phone, has_salary, salary_type,
-                            salary_amount, has_account, email, username, permissions,
-                            start_date, active)
-values ('w-magasinier', 'Magasinier ElectroPro', 'Magasinier', '', true, 'monthly', 42000,
-        true, 'magasinier@electropro.dz', 'magasinier',
-        jsonb_build_object(
-          'dashboard', jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view')),
-          'stock',     jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','create','edit','delete','print')),
-          'purchase',  jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','create','edit','print','pay')),
-          'suppliers', jsonb_build_object('enabled', true, 'actions', jsonb_build_array('view','create','edit'))
-        ),
-        current_date, true)
-on conflict (id) do nothing;
-
-select public.create_app_account(
-  'magasinier@electropro.dz', 'Stock@2026', 'Magasinier ElectroPro', 'magasinier', 'Magasinier',
-  (select permissions from public.workers where id = 'w-magasinier'),
-  false, 'w-magasinier'
-);
+-- ----------------------------------------------------------------------------
+-- 11.2 COMPTES EMPLOYÉS
+--      Créés depuis l'application : « Employés » → fiche employé → activez
+--      « Compte de connexion », puis réglez les permissions par module/action.
+--      L'application appelle `create_app_account` avec la session de
+--      l'administrateur connecté.
+-- ----------------------------------------------------------------------------
 
 
 -- ============================================================================

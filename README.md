@@ -35,32 +35,51 @@ Pour (re)créer le raccourci du Bureau : lancer `create_shortcut.bat`.
 
 1. Ouvrir le projet Supabase → **SQL Editor** → *New query*
 2. Coller **`electropro_supabase.sql`** en entier, puis *Run*
-3. Le script crée les tables, les vues, les fonctions RPC (une par action de bouton),
-   la sécurité par ligne (RLS), **et les comptes de connexion**.
+3. Le script crée les tables, les vues, les fonctions RPC (une par action de bouton)
+   et la sécurité par ligne (RLS). Il **ne crée aucun compte** : le premier
+   administrateur est créé depuis l'écran de connexion (voir ci-dessous).
 
-La connexion est configurée dans `.env` :
+La connexion est configurée dans `.env` (modèle : `.env.example`) :
 
 ```
-VITE_SUPABASE_URL=https://gkvwppmxxkadpjgqzbhk.supabase.co
+VITE_SUPABASE_URL=https://votre-projet.supabase.co
 VITE_SUPABASE_ANON_KEY=…
 ```
 
 ## Connexion
 
-Les comptes sont créés dans la table d'authentification Supabase par le script SQL et
-sont utilisables immédiatement (e-mail **ou** nom d'utilisateur) :
+### Premier démarrage — créer le compte Admin
 
-| Rôle | Identifiant | Mot de passe | Accès |
-|---|---|---|---|
-| Administrateur | `admin@electropro.dz` / `admin` | `ElectroPro@2026` | Tous les modules |
-| Caissier | `caissier@electropro.dz` / `caissier` | `Caisse@2026` | POS, ventes, clients, versements |
-| Vendeur | `vendeur@electropro.dz` / `vendeur` | `Vente@2026` | POS, ventes, stock (lecture) |
-| Magasinier | `magasinier@electropro.dz` / `magasinier` | `Stock@2026` | Stock, achats, fournisseurs |
+Tant qu'aucun administrateur n'existe dans Supabase, l'écran de connexion affiche
+**« Créer un compte Admin »**. Renseignez le formulaire : le compte est créé dans
+Supabase Auth avec toutes les permissions, la session s'ouvre, et le bouton
+**disparaît définitivement** — sur ce navigateur comme sur tous les autres, puisque la
+visibilité dépend de `admin_exists()` côté Supabase et non d'un état local.
 
-> Changez ces mots de passe depuis **Paramètres → Mon Compte** après la première connexion.
+Le compte n'est jamais créé en local uniquement : si Supabase est injoignable, la
+création échoue avec un message explicite et l'option reste proposée. Un administrateur
+« fantôme » qui n'existerait que dans un navigateur masquerait le bouton alors que
+personne ne pourrait se connecter ailleurs.
 
-Si aucun administrateur n'existe encore, l'écran de connexion propose de **créer le compte
-Admin** : il est enregistré dans Supabase Auth en même temps que localement.
+Ensuite, la connexion se fait par **e-mail ou nom d'utilisateur**.
+
+> Aucun mot de passe n'est écrit dans ce dépôt : c'est voulu. N'ajoutez pas de compte de
+> démonstration dans `electropro_supabase.sql`, le fichier est versionné et tout mot de
+> passe y serait public.
+>
+> Les versions précédentes du script créaient quatre comptes de démo
+> (`admin@electropro.dz`, `caissier@…`, `vendeur@…`, `magasinier@…`) dont les mots de
+> passe étaient publiés ici. Si votre projet Supabase les contient encore, exécutez
+> **`scripts/reset-demo-accounts.sql`** dans le SQL Editor pour les supprimer, puis
+> créez votre administrateur depuis l'écran de connexion.
+
+### Comptes employés
+
+Ils sont créés depuis l'application, une fois connecté en administrateur :
+**Employés** → fiche employé → activer *Compte de connexion*, puis régler les
+permissions module par module (voir · créer · modifier · supprimer · imprimer ·
+encaisser). Un employé ne peut pas créer de compte : `create_app_account` refuse tout
+appel qui ne vient pas d'un administrateur connecté.
 
 ## Modules
 

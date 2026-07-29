@@ -377,7 +377,8 @@ export const fr = {
   adminIdentifierTaken: 'Cet e-mail ou nom d’utilisateur est déjà utilisé.',
   createAdminRefused: 'Création refusée : seul un administrateur peut créer un compte.',
   createAdminFailed: 'Échec de la création du compte administrateur.',
-  accountCreatedLocal: 'Compte créé localement — Supabase indisponible.',
+  createAdminOffline:
+    'Supabase injoignable — le compte Admin n’a pas été créé. Vérifiez la connexion, puis réessayez.',
   checkingAccounts: 'Vérification des comptes…',
 }
 
@@ -727,7 +728,7 @@ export const ar: Record<TranslationKey, string> = {
   adminIdentifierTaken: 'هذا البريد الإلكتروني أو اسم المستخدم مستعمل بالفعل.',
   createAdminRefused: 'تم رفض الإنشاء: المدير فقط يمكنه إنشاء حساب.',
   createAdminFailed: 'فشل إنشاء حساب المدير.',
-  accountCreatedLocal: 'تم إنشاء الحساب محليًا — سوبابيس غير متوفر.',
+  createAdminOffline: 'سوبابيس غير متوفر — لم يتم إنشاء حساب المدير. تحقّق من الاتصال ثم أعد المحاولة.',
   checkingAccounts: 'جار التحقق من الحسابات…',
 }
 
