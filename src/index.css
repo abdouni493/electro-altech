@@ -43,9 +43,19 @@ html[dir='rtl'] body {
   font-family: 'Cairo', 'Inter', sans-serif;
 }
 
-/* Brushed-steel + circuit sheen used on dark brand surfaces (sidebar, login). */
-.tech-sheen {
-  position: relative;
+/* Brushed-steel + circuit sheen used on dark brand surfaces (sidebar, login).
+ *
+ * Lives in `components` on purpose. Written as plain CSS it would sit AFTER the
+ * utilities Tailwind emits at the top of this file and, at equal specificity,
+ * win — so `position: relative` silently overrode `fixed` on the mobile sidebar
+ * drawer, putting it back in the page flow and pushing the whole app sideways.
+ * Inside this layer any positioning utility wins, and elements that set none
+ * still get the `relative` the ::after overlay needs.
+ */
+@layer components {
+  .tech-sheen {
+    position: relative;
+  }
 }
 .tech-sheen::after {
   content: '';

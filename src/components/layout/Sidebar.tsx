@@ -201,8 +201,11 @@ export const Sidebar = ({ isDesktop, collapsed, mobileOpen, onToggle, onClose }:
               animate={{ x: 0 }}
               exit={{ x: offset }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              style={{ width: DRAWER_W }}
-              className="tech-sheen fixed inset-y-0 start-0 z-50 flex max-w-[85vw] flex-col bg-app-sidebar shadow-panel-lg"
+              // `position` is set inline, not left to the class list: a drawer
+              // that falls back into the page flow does not merely look wrong,
+              // it pushes the whole application sideways.
+              style={{ position: 'fixed', width: DRAWER_W }}
+              className="tech-sheen inset-y-0 start-0 z-50 flex max-w-[85vw] flex-col bg-app-sidebar shadow-panel-lg"
             >
               {panel}
             </motion.aside>
