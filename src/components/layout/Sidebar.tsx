@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { LogOut, WashingMachine, Zap, ChevronLeft, ChevronRight, X } from 'lucide-react'
@@ -32,6 +33,12 @@ export const Sidebar = ({ isDesktop, collapsed, mobileOpen, onToggle, onClose }:
   // Labels only ever fold away on the desktop rail: a drawer that shows icons
   // alone would be unusable.
   const showLabels = !isDesktop || !collapsed
+
+  // The docked sidebar and the drawer are two different elements that are never
+  // on screen together, so the active markers are kept in separate layout groups
+  // — sharing one id makes framer chase a partner that has just been unmounted
+  // by a breakpoint change.
+  const surface = isDesktop ? 'docked' : 'drawer'
 
   const handleLogout = () => {
     onClose()
@@ -119,7 +126,7 @@ export const Sidebar = ({ isDesktop, collapsed, mobileOpen, onToggle, onClose }:
               >
                 {isActive && (
                   <motion.span
-                    layoutId="activeBar"
+                    layoutId={`activeBar-${surface}`}
                     className="absolute inset-y-1.5 start-0 w-1 rounded-full bg-gradient-to-b from-volt to-steel-300"
                   />
                 )}
@@ -151,7 +158,7 @@ export const Sidebar = ({ isDesktop, collapsed, mobileOpen, onToggle, onClose }:
                 </AnimatePresence>
                 {isActive && showLabels && (
                   <motion.div
-                    layoutId="activeDot"
+                    layoutId={`activeDot-${surface}`}
                     className="ms-auto h-2 w-2 rounded-full bg-volt-light"
                   />
                 )}
@@ -176,42 +183,63 @@ export const Sidebar = ({ isDesktop, collapsed, mobileOpen, onToggle, onClose }:
     </>
   )
 
-  // ---- Mobile: an off-canvas drawer, mounted only while it is open ----------
-  // Unmounting is what keeps it out of the way for real — an off-screen panel
-  // that stays in the DOM still catches taps at the screen edge and still takes
-  // keyboard focus.
+  // ---- Mobile: an off-canvas drawer, always mounted -------------------------
+  // The drawer used to be mounted only while open, which made "is the backdrop
+  // in the way?" a question only the exit animation could answer. Tapping a
+  // module closes the drawer and changes the route in the same tick, and the
+  // active markers inside are mid-flight to another item at that moment; when
+  // that exit did not report back, a fully transparent `z-40` backdrop stayed
+  // lying over the page and ate every tap on the `z-20` header button. The menu
+  // opened exactly once per page load.
+  //
+  // So the drawer now stays mounted and `pointerEvents` is read straight off
+  // `mobileOpen`. React writes it on render, so a stalled or interrupted
+  // animation can no longer leave the page unclickable — the worst it can do is
+  // look wrong for a frame. It is portalled out of the app shell as well, so no
+  // ancestor's stacking context or `overflow` can trap it.
   if (!isDesktop) {
     const offset = isRTL ? DRAWER_W : -DRAWER_W
-    return (
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
-            <motion.div
-              key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={onClose}
-              className="fixed inset-0 z-40 bg-steel-900/60 backdrop-blur-sm"
-            />
-            <motion.aside
-              key="drawer"
-              initial={{ x: offset }}
-              animate={{ x: 0 }}
-              exit={{ x: offset }}
-              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              // `position` is set inline, not left to the class list: a drawer
-              // that falls back into the page flow does not merely look wrong,
-              // it pushes the whole application sideways.
-              style={{ position: 'fixed', width: DRAWER_W }}
-              className="tech-sheen inset-y-0 start-0 z-50 flex max-w-[85vw] flex-col bg-app-sidebar shadow-panel-lg"
-            >
-              {panel}
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+    return createPortal(
+      <>
+        <motion.div
+          initial={{ opacity: 0, visibility: 'hidden' }}
+          animate={
+            mobileOpen
+              ? { opacity: 1, visibility: 'visible' }
+              : { opacity: 0, transitionEnd: { visibility: 'hidden' } }
+          }
+          transition={{ duration: 0.2 }}
+          onClick={onClose}
+          aria-hidden
+          style={{ pointerEvents: mobileOpen ? 'auto' : 'none' }}
+          className="fixed inset-0 z-40 bg-steel-900/60 backdrop-blur-sm"
+        />
+        <motion.aside
+          initial={{ x: offset, visibility: 'hidden' }}
+          animate={
+            mobileOpen
+              ? { x: 0, visibility: 'visible' }
+              : // Hiding only once the panel has finished sliding away keeps the
+                // close animation visible, and `visibility` — unlike a transform
+                // — takes the links out of the tab order while it is closed.
+                { x: offset, transitionEnd: { visibility: 'hidden' } }
+          }
+          transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+          aria-hidden={!mobileOpen}
+          // `position` is set inline, not left to the class list: a drawer that
+          // falls back into the page flow does not merely look wrong, it pushes
+          // the whole application sideways.
+          style={{
+            position: 'fixed',
+            width: DRAWER_W,
+            pointerEvents: mobileOpen ? 'auto' : 'none',
+          }}
+          className="tech-sheen inset-y-0 start-0 z-50 flex max-w-[85vw] flex-col bg-app-sidebar shadow-panel-lg"
+        >
+          {panel}
+        </motion.aside>
+      </>,
+      document.body,
     )
   }
 

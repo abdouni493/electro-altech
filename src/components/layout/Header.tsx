@@ -13,7 +13,11 @@ import { installmentAlerts } from '@/utils/installments'
 import type { Product } from '@/types'
 
 interface HeaderProps {
-  /** Opens the off-canvas sidebar — only reachable below the `lg` breakpoint. */
+  /**
+   * Toggles the off-canvas sidebar — only reachable below the `lg` breakpoint.
+   * A toggle rather than an open: a handle that can only ever open is stuck for
+   * good the moment the drawer's state and what is on screen disagree.
+   */
   onMenuClick: () => void
   sidebarOpen: boolean
 }

@@ -15,7 +15,7 @@ import { useIsDesktop } from '@/utils/useMediaQuery'
  * · desktop (≥ lg) — the sidebar is part of the layout and `collapsed` toggles
  *   between the full panel and the icon rail;
  * · mobile  (< lg) — the sidebar is off-canvas and `mobileOpen` slides it in
- *   over the page. It is opened from the header button and closes on its own
+ *   over the page. It is toggled from the header button and closes on its own
  *   as soon as a module is opened.
  */
 export const Layout = () => {
@@ -56,7 +56,7 @@ export const Layout = () => {
         onClose={() => setMobileOpen(false)}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header onMenuClick={() => setMobileOpen(true)} sidebarOpen={mobileOpen} />
+        <Header onMenuClick={() => setMobileOpen((v) => !v)} sidebarOpen={mobileOpen} />
         <main className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-6">
           <AnimatePresence mode="wait">
             <motion.div
