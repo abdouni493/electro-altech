@@ -9,7 +9,7 @@ import type {
 } from '@/types'
 import { INITIAL_WORKERS, INITIAL_ROLES } from '@/data/initialData'
 import db from '@/utils/api'
-import { sync, pull } from '@/utils/sync'
+import { sync, pull, reconcile, reconcileNames } from '@/utils/sync'
 import { uid } from '@/utils/helpers'
 
 interface WorkerState {
@@ -33,18 +33,16 @@ interface WorkerState {
  */
 const provisionAccount = (worker: Worker) => {
   if (!worker.hasAccount || !worker.email || !worker.password) return
-  sync(`compte de ${worker.fullName}`, () =>
-    db.auth.createAccount({
-      email: worker.email,
-      password: worker.password,
-      fullName: worker.fullName,
-      username: worker.username || worker.email,
-      role: worker.role,
-      permissions: worker.permissions,
-      isAdmin: false,
-      workerId: worker.id,
-    }),
-  )
+  sync(`compte de ${worker.fullName}`, 'auth.createAccount', {
+    email: worker.email,
+    password: worker.password,
+    fullName: worker.fullName,
+    username: worker.username || worker.email,
+    role: worker.role,
+    permissions: worker.permissions,
+    isAdmin: false,
+    workerId: worker.id,
+  })
 }
 
 export const useWorkerStore = create<WorkerState>()(
@@ -59,8 +57,8 @@ export const useWorkerStore = create<WorkerState>()(
           pull('rôles', db.taxonomy.roles),
         ])
         set((s) => ({
-          workers: workers ?? s.workers,
-          roles: roles?.length ? roles : s.roles,
+          workers: reconcile(s.workers, workers, 'workers.save', 'employé'),
+          roles: reconcileNames(s.roles, roles, 'taxonomy.addRole', 'rôle'),
         }))
       },
 
@@ -74,7 +72,7 @@ export const useWorkerStore = create<WorkerState>()(
           createdAt: new Date().toISOString(),
         }
         set((s) => ({ workers: [worker, ...s.workers] }))
-        sync('employé créé', () => db.workers.save(worker))
+        sync('employé créé', 'workers.save', worker)
         provisionAccount(worker)
         return worker
       },
@@ -84,26 +82,26 @@ export const useWorkerStore = create<WorkerState>()(
         set((s) => ({ workers: s.workers.map((w) => (w.id === id ? { ...w, ...data } : w)) }))
         const worker = get().workers.find((w) => w.id === id)
         if (!worker) return
-        sync('employé modifié', () => db.workers.save(worker))
+        sync('employé modifié', 'workers.save', worker)
         // A login account was just switched on for an existing employee.
         if (!before?.hasAccount && worker.hasAccount) provisionAccount(worker)
       },
 
       deleteWorker: (id) => {
         set((s) => ({ workers: s.workers.filter((w) => w.id !== id) }))
-        sync('employé supprimé', () => db.workers.remove(id))
+        sync('employé supprimé', 'workers.remove', id)
       },
 
       setPermissions: (id, permissions) => {
         set((s) => ({ workers: s.workers.map((w) => (w.id === id ? { ...w, permissions } : w)) }))
         const worker = get().workers.find((w) => w.id === id)
-        if (worker) sync('permissions mises à jour', () => db.workers.save(worker))
+        if (worker) sync('permissions mises à jour', 'workers.save', worker)
       },
 
       addRole: (name) =>
         set((s) => {
           if (s.roles.includes(name)) return s
-          sync('rôle ajouté', () => db.taxonomy.addRole(name))
+          sync('rôle ajouté', 'taxonomy.addRole', name)
           return { roles: [...s.roles, name] }
         }),
 
@@ -116,7 +114,7 @@ export const useWorkerStore = create<WorkerState>()(
           ),
         }))
         const worker = get().workers.find((w) => w.id === workerId)
-        if (worker) sync('acompte enregistré', () => db.workers.save(worker))
+        if (worker) sync('acompte enregistré', 'workers.save', worker)
       },
 
       addAbsence: (workerId, absence) => {
@@ -126,7 +124,7 @@ export const useWorkerStore = create<WorkerState>()(
           ),
         }))
         const worker = get().workers.find((w) => w.id === workerId)
-        if (worker) sync('absence enregistrée', () => db.workers.save(worker))
+        if (worker) sync('absence enregistrée', 'workers.save', worker)
       },
 
       addPayment: (workerId, payment) => {
@@ -142,7 +140,7 @@ export const useWorkerStore = create<WorkerState>()(
           ),
         }))
         const worker = get().workers.find((w) => w.id === workerId)
-        if (worker) sync('salaire payé', () => db.workers.save(worker))
+        if (worker) sync('salaire payé', 'workers.save', worker)
       },
     }),
     { name: 'electropro-workers' },

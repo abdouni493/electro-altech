@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Product } from '@/types'
 import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '@/data/initialData'
 import db from '@/utils/api'
-import { sync, pull } from '@/utils/sync'
+import { sync, pull, reconcile, reconcileNames } from '@/utils/sync'
 import { uid } from '@/utils/helpers'
 
 interface ProductState {
@@ -46,28 +46,33 @@ export const useProductStore = create<ProductState>()(
           pull('marques', db.taxonomy.brands),
         ])
         set((s) => ({
-          products: products ?? s.products,
-          categories: categories?.length ? categories : s.categories,
-          brands: brands?.length ? brands : s.brands,
+          products: reconcile(s.products, products, 'products.save', 'produit'),
+          categories: reconcileNames(
+            s.categories,
+            categories,
+            'taxonomy.addCategory',
+            'catégorie',
+          ),
+          brands: reconcileNames(s.brands, brands, 'taxonomy.addBrand', 'marque'),
         }))
       },
 
       addProduct: (data) => {
         const product: Product = { ...data, id: uid('p'), createdAt: new Date().toISOString() }
         set((s) => ({ products: [product, ...s.products] }))
-        sync('produit créé', () => db.products.save(product))
+        sync('produit créé', 'products.save', product)
         return product
       },
 
       updateProduct: (id, data) => {
         set((s) => ({ products: s.products.map((p) => (p.id === id ? { ...p, ...data } : p)) }))
         const product = get().products.find((p) => p.id === id)
-        if (product) sync('produit modifié', () => db.products.save(product))
+        if (product) sync('produit modifié', 'products.save', product)
       },
 
       deleteProduct: (id) => {
         set((s) => ({ products: s.products.filter((p) => p.id !== id) }))
-        sync('produit supprimé', () => db.products.remove(id))
+        sync('produit supprimé', 'products.remove', id)
       },
 
       receiveStock: (productId, qty, patch) => {
@@ -93,7 +98,7 @@ export const useProductStore = create<ProductState>()(
           ),
         }))
         const product = get().products.find((p) => p.id === productId)
-        if (product) sync('entrée de stock', () => db.products.save(product))
+        if (product) sync('entrée de stock', 'products.save', product)
       },
 
       reduceStock: (productId, qty) => {
@@ -103,20 +108,20 @@ export const useProductStore = create<ProductState>()(
           ),
         }))
         const product = get().products.find((p) => p.id === productId)
-        if (product) sync('sortie de stock', () => db.products.save(product))
+        if (product) sync('sortie de stock', 'products.save', product)
       },
 
       addBrand: (name) =>
         set((s) => {
           if (s.brands.includes(name)) return s
-          sync('marque ajoutée', () => db.taxonomy.addBrand(name))
+          sync('marque ajoutée', 'taxonomy.addBrand', name)
           return { brands: [...s.brands, name] }
         }),
 
       addCategory: (name) =>
         set((s) => {
           if (s.categories.includes(name)) return s
-          sync('catégorie ajoutée', () => db.taxonomy.addCategory(name))
+          sync('catégorie ajoutée', 'taxonomy.addCategory', name)
           return { categories: [...s.categories, name] }
         }),
     }),

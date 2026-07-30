@@ -380,6 +380,15 @@ export const fr = {
   createAdminOffline:
     'Supabase injoignable — le compte Admin n’a pas été créé. Vérifiez la connexion, puis réessayez.',
   checkingAccounts: 'Vérification des comptes…',
+  loginOffline: 'Serveur injoignable et aucun compte local — vérifiez la connexion.',
+  restoringSession: 'Restauration de la session…',
+  // Indicateur de synchronisation
+  syncPending: 'enregistrement(s) en attente',
+  syncSaved: 'Toutes les données sont enregistrées',
+  syncOffline: 'Hors ligne — enregistrement dès le retour du réseau',
+  syncRetry: 'Réessayer maintenant',
+  openMenu: 'Ouvrir le menu',
+  closeMenu: 'Fermer le menu',
 }
 
 export const ar: Record<TranslationKey, string> = {
@@ -730,6 +739,14 @@ export const ar: Record<TranslationKey, string> = {
   createAdminFailed: 'فشل إنشاء حساب المدير.',
   createAdminOffline: 'سوبابيس غير متوفر — لم يتم إنشاء حساب المدير. تحقّق من الاتصال ثم أعد المحاولة.',
   checkingAccounts: 'جار التحقق من الحسابات…',
+  loginOffline: 'تعذّر الوصول إلى الخادم ولا يوجد حساب محلي — تحقّق من الاتصال.',
+  restoringSession: 'جار استعادة الجلسة…',
+  syncPending: 'عملية حفظ قيد الانتظار',
+  syncSaved: 'تم حفظ كل البيانات',
+  syncOffline: 'دون اتصال — سيتم الحفظ عند عودة الشبكة',
+  syncRetry: 'إعادة المحاولة الآن',
+  openMenu: 'فتح القائمة',
+  closeMenu: 'إغلاق القائمة',
 }
 
 export const translations: Record<Lang, Record<TranslationKey, string>> = { fr, ar }

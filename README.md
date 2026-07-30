@@ -142,8 +142,30 @@ src/
 ├── components/    layout (sidebar, header) + ui + shared (barcode, impression, paiement)
 ├── pages/         une page par module de la sidebar
 └── utils/         supabase.ts · api.ts (accès données) · installments.ts (facilités)
-                   calculations.ts · helpers.ts · sync.ts · export.ts
+                   calculations.ts · helpers.ts · sync.ts (file d'attente) ·
+                   useMediaQuery.ts · export.ts
 ```
+
+## Synchronisation des données
+
+L'application est *local-first* : l'état Zustand persisté est la copie de travail, Supabase
+est la référence. Trois règles garantissent qu'aucune donnée n'est perdue.
+
+1. **Toute écriture passe par une file d'attente persistée** (`localStorage`, clé
+   `electropro-outbox`). Une écriture refusée — hors ligne, session expirée — y reste et est
+   rejouée automatiquement (retour du réseau, retour sur l'onglet, toutes les 60 s, ou en
+   cliquant l'indicateur du bandeau). Elle survit à un rechargement de la page.
+2. **Une lecture ne supprime jamais des enregistrements locaux.** La RLS répond à une requête
+   non authentifiée par une liste *vide* et non par une erreur : « le serveur n'a rien renvoyé »
+   est donc traité comme « cet appareil détient la seule copie », et les lignes locales sont
+   envoyées au serveur au lieu d'être écrasées.
+3. **La session Supabase et le store d'authentification n'utilisent plus la même clé de
+   stockage** (`electropro-sb-session` et `electropro-auth`). Elles s'écrasaient mutuellement :
+   la session était détruite à chaque changement d'état, toutes les écritures étaient alors
+   rejetées par la RLS et l'application vidait ses propres données au rechargement suivant.
+
+L'indicateur nuage du bandeau indique en permanence si tout est enregistré, combien
+d'écritures restent en attente, ou si la connexion est perdue.
 
 ## Notes
 

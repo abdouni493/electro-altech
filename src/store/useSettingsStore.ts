@@ -23,7 +23,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       updateSettings: (data) => {
         set((s) => ({ settings: { ...s.settings, ...data } }))
-        sync('paramètres du magasin', () => db.settings.save(get().settings))
+        sync('paramètres du magasin', 'settings.save', get().settings)
       },
     }),
     {

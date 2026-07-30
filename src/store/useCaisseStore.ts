@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { CaisseTransaction } from '@/types'
 import { uid } from '@/utils/helpers'
 import db from '@/utils/api'
-import { sync, pull } from '@/utils/sync'
+import { sync, pull, reconcile } from '@/utils/sync'
 
 interface CaisseState {
   transactions: CaisseTransaction[]
@@ -20,13 +20,15 @@ export const useCaisseStore = create<CaisseState>()(
 
       loadFromServer: async () => {
         const transactions = await pull('caisse', db.caisse.list)
-        if (transactions) set({ transactions })
+        set((s) => ({
+          transactions: reconcile(s.transactions, transactions, 'caisse.save', 'mouvement de caisse'),
+        }))
       },
 
       addTransaction: (data) => {
         const tx: CaisseTransaction = { ...data, id: uid('cx'), createdAt: new Date().toISOString() }
         set((s) => ({ transactions: [tx, ...s.transactions] }))
-        sync('mouvement de caisse', () => db.caisse.save(tx))
+        sync('mouvement de caisse', 'caisse.save', tx)
         return tx
       },
 
@@ -35,12 +37,12 @@ export const useCaisseStore = create<CaisseState>()(
           transactions: s.transactions.map((t) => (t.id === id ? { ...t, ...data } : t)),
         }))
         const tx = get().transactions.find((t) => t.id === id)
-        if (tx) sync('mouvement modifié', () => db.caisse.save(tx))
+        if (tx) sync('mouvement modifié', 'caisse.save', tx)
       },
 
       deleteTransaction: (id) => {
         set((s) => ({ transactions: s.transactions.filter((t) => t.id !== id) }))
-        sync('mouvement supprimé', () => db.caisse.remove(id))
+        sync('mouvement supprimé', 'caisse.remove', id)
       },
     }),
     { name: 'electropro-caisse' },

@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
-import { Bell, ChevronRight, Globe, LogOut, AlertTriangle, CalendarClock, CalendarX, HandCoins } from 'lucide-react'
+import { Bell, ChevronRight, Globe, LogOut, AlertTriangle, CalendarClock, CalendarX, HandCoins, Menu } from 'lucide-react'
+import { SyncBadge } from './SyncBadge'
 import { useTranslation } from '@/i18n/useTranslation'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProductStore } from '@/store/useProductStore'
@@ -11,7 +12,13 @@ import { initials, expiryInfo, formatMoney, type ExpiryInfo } from '@/utils/help
 import { installmentAlerts } from '@/utils/installments'
 import type { Product } from '@/types'
 
-export const Header = () => {
+interface HeaderProps {
+  /** Opens the off-canvas sidebar — only reachable below the `lg` breakpoint. */
+  onMenuClick: () => void
+  sidebarOpen: boolean
+}
+
+export const Header = ({ onMenuClick, sidebarOpen }: HeaderProps) => {
   const { t, toggleLang, lang } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
@@ -48,25 +55,43 @@ export const Header = () => {
 
   const handleLogout = () => {
     logout()
-    navigate('/login')
+    navigate('/login', { replace: true })
   }
 
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-steel-300/20 bg-steel-25/80 px-6 py-3 backdrop-blur-md">
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Link to="/dashboard" className="text-steel-600/70 hover:text-steel-500">
-          {t('appName')}
-        </Link>
-        {crumb && (
-          <>
-            <ChevronRight size={14} className="text-steel-600/40 rtl:rotate-180" />
-            <span className="font-semibold text-steel-900">{crumb}</span>
-          </>
-        )}
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-steel-300/20 bg-steel-25/80 px-3 py-3 backdrop-blur-md sm:gap-4 sm:px-6">
+      <div className="flex min-w-0 items-center gap-2">
+        {/* Sidebar handle — the only way to reach the menu on a phone */}
+        <button
+          onClick={onMenuClick}
+          aria-label={t('openMenu')}
+          aria-expanded={sidebarOpen}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-steel-300/40 bg-white/70 text-steel-600 transition hover:bg-steel-50 lg:hidden"
+        >
+          <Menu size={18} />
+        </button>
+
+        {/* Breadcrumb — the root drops away when space is tight */}
+        <div className="flex min-w-0 items-center gap-2 text-sm">
+          <Link
+            to="/dashboard"
+            className="hidden text-steel-600/70 hover:text-steel-500 sm:inline"
+          >
+            {t('appName')}
+          </Link>
+          {crumb && (
+            <>
+              <ChevronRight size={14} className="hidden text-steel-600/40 rtl:rotate-180 sm:inline" />
+              <span className="truncate font-semibold text-steel-900">{crumb}</span>
+            </>
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Are the changes on screen actually saved? */}
+        <SyncBadge />
+
         {/* Language */}
         <motion.button
           whileHover={{ scale: 1.05 }}
@@ -102,7 +127,7 @@ export const Header = () => {
                 initial={{ opacity: 0, y: 8, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                className="card-panel absolute end-0 mt-2 w-80 rounded-2xl p-3 shadow-panel-lg"
+                className="card-panel absolute end-0 mt-2 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl p-3 shadow-panel-lg"
               >
                 {alertCount === 0 ? (
                   <p className="px-1 py-3 text-center text-xs text-steel-600">{t('noData')}</p>
@@ -225,14 +250,17 @@ export const Header = () => {
               setMenuOpen((v) => !v)
               setNotifOpen(false)
             }}
-            className="flex items-center gap-2 rounded-xl border border-steel-300/40 bg-white/70 py-1.5 pe-3 ps-1.5 transition hover:bg-steel-50"
+            className="flex items-center gap-2 rounded-xl border border-steel-300/40 bg-white/70 p-1.5 transition hover:bg-steel-50 sm:pe-3"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-app-btn text-xs font-bold text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-app-btn text-xs font-bold text-white">
               {initials(currentUser?.fullName ?? 'U')}
             </div>
-            <div className="text-start">
-              <p className="text-xs font-bold leading-none text-steel-900">{currentUser?.fullName}</p>
-              <p className="mt-0.5 text-[10px] text-steel-600">{currentUser?.role}</p>
+            {/* Identity is the first thing to go when the bar gets narrow */}
+            <div className="hidden max-w-[9rem] text-start sm:block">
+              <p className="truncate text-xs font-bold leading-none text-steel-900">
+                {currentUser?.fullName}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-steel-600">{currentUser?.role}</p>
             </div>
           </motion.button>
           <AnimatePresence>

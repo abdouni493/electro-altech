@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -40,6 +40,9 @@ const APPLIANCES = [
 export const Login = () => {
   const { t, toggleLang, lang } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
+  /** Page the guard bounced us from — signing in returns there, not to the dashboard. */
+  const from = (location.state as { from?: string } | null)?.from
   const login = useAuthStore((s) => s.login)
   const createAdmin = useAuthStore((s) => s.createAdmin)
   const checkAdminExists = useAuthStore((s) => s.checkAdminExists)
@@ -87,9 +90,9 @@ export const Login = () => {
     if (result.ok) {
       toast.success(`${t('welcomeBack')}, ${result.user.fullName}`)
       if (result.source === 'local') toast(t('offlineMode'), { icon: '📴' })
-      navigate('/dashboard')
+      navigate(from ?? '/dashboard', { replace: true })
     } else {
-      toast.error(t('wrongCredentials'))
+      toast.error(result.reason === 'offline' ? t('loginOffline') : t('wrongCredentials'))
     }
   }
 
@@ -138,7 +141,7 @@ export const Login = () => {
     setShowCreate(false)
     createForm.reset()
     toast.success(t('accountCreated'))
-    navigate('/dashboard')
+    navigate(from ?? '/dashboard', { replace: true })
   }
 
   return (
@@ -203,10 +206,17 @@ export const Login = () => {
               <label className="mb-1.5 block text-sm font-medium text-white/90">
                 {t('email')} / {t('username')}
               </label>
+              {/* Mobile keyboards capitalise the first letter and offer to
+                  "correct" an address — both turn a valid e-mail into a failed
+                  sign-in, so they are switched off here. */}
               <input
                 {...register('identifier')}
                 placeholder="admin@electropro.dz"
                 autoComplete="username"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white outline-none transition placeholder:text-white/40 focus:border-volt focus:ring-2 focus:ring-volt/30"
               />
               {errors.identifier && <p className="mt-1 text-xs text-volt-light">{t('required')}</p>}

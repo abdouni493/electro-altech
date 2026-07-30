@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { InstallmentPlan, Payment, PaymentMethod, Sale } from '@/types'
 import { INITIAL_SALES } from '@/data/initialData'
 import db from '@/utils/api'
-import { sync, pull } from '@/utils/sync'
+import { sync, pull, reconcile } from '@/utils/sync'
 import { uid } from '@/utils/helpers'
 import { allocatePlan, sumPayments, syncSale } from '@/utils/installments'
 
@@ -53,7 +53,9 @@ export const useSalesStore = create<SalesState>()(
 
       loadFromServer: async () => {
         const sales = await pull('ventes', db.sales.list)
-        if (sales) set({ sales: sales.map(recompute) })
+        set((s) => ({
+          sales: reconcile(s.sales, sales && sales.map(recompute), 'sales.save', 'vente'),
+        }))
       },
 
       addSale: (data) => {
@@ -64,19 +66,19 @@ export const useSalesStore = create<SalesState>()(
           createdAt: new Date().toISOString(),
         })
         set((s) => ({ sales: [sale, ...s.sales] }))
-        sync('vente enregistrée', () => db.sales.save(sale))
+        sync('vente enregistrée', 'sales.save', sale)
         return sale
       },
 
       updateSale: (id, data) => {
         set((s) => ({ sales: s.sales.map((x) => (x.id === id ? recompute({ ...x, ...data }) : x)) }))
         const sale = get().sales.find((x) => x.id === id)
-        if (sale) sync('vente modifiée', () => db.sales.save(sale))
+        if (sale) sync('vente modifiée', 'sales.save', sale)
       },
 
       deleteSale: (id) => {
         set((s) => ({ sales: s.sales.filter((x) => x.id !== id) }))
-        sync('vente supprimée', () => db.sales.remove(id))
+        sync('vente supprimée', 'sales.remove', id)
       },
 
       addPayment: (saleId, input) => {
@@ -93,17 +95,15 @@ export const useSalesStore = create<SalesState>()(
             sale.id === saleId ? recompute({ ...sale, payments: [...sale.payments, payment] }) : sale,
           ),
         }))
-        sync('versement enregistré', () =>
-          db.versements.create({
-            saleId,
-            id: payment.id,
-            amount: payment.amount,
-            paidAt: payment.date,
-            note: payment.note,
-            method: payment.method,
-            installmentId: payment.installmentId,
-          }),
-        )
+        sync('versement enregistré', 'versements.create', {
+          saleId,
+          id: payment.id,
+          amount: payment.amount,
+          paidAt: payment.date,
+          note: payment.note,
+          method: payment.method,
+          installmentId: payment.installmentId,
+        })
       },
 
       updatePayment: (saleId, paymentId, input) => {
@@ -128,15 +128,13 @@ export const useSalesStore = create<SalesState>()(
               : sale,
           ),
         }))
-        sync('versement modifié', () =>
-          db.versements.update({
-            id: paymentId,
-            amount: input.amount,
-            paidAt: input.date,
-            note: input.note,
-            method: input.method ?? 'cash',
-          }),
-        )
+        sync('versement modifié', 'versements.update', {
+          id: paymentId,
+          amount: input.amount,
+          paidAt: input.date,
+          note: input.note,
+          method: input.method ?? 'cash',
+        })
       },
 
       deletePayment: (saleId, paymentId) => {
@@ -147,7 +145,7 @@ export const useSalesStore = create<SalesState>()(
               : sale,
           ),
         }))
-        sync('versement supprimé', () => db.versements.remove(paymentId))
+        sync('versement supprimé', 'versements.remove', paymentId)
       },
 
       setFacility: (saleId, plan) => {
@@ -159,7 +157,7 @@ export const useSalesStore = create<SalesState>()(
           }),
         }))
         const sale = get().sales.find((x) => x.id === saleId)
-        if (sale) sync('plan de facilité', () => db.sales.save(sale))
+        if (sale) sync('plan de facilité', 'sales.save', sale)
       },
     }),
     { name: 'electropro-sales' },

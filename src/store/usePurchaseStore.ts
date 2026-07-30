@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Purchase, Payment, PaymentMethod } from '@/types'
 import { INITIAL_PURCHASES } from '@/data/initialData'
 import db from '@/utils/api'
-import { sync, pull } from '@/utils/sync'
+import { sync, pull, reconcile } from '@/utils/sync'
 import { uid, round2 } from '@/utils/helpers'
 
 interface PurchaseState {
@@ -34,7 +34,7 @@ export const usePurchaseStore = create<PurchaseState>()(
 
       loadFromServer: async () => {
         const purchases = await pull('achats', db.purchases.list)
-        if (purchases) set({ purchases })
+        set((s) => ({ purchases: reconcile(s.purchases, purchases, 'purchases.save', 'achat') }))
       },
 
       addPurchase: (data) => {
@@ -45,19 +45,19 @@ export const usePurchaseStore = create<PurchaseState>()(
           createdAt: new Date().toISOString(),
         }
         set((s) => ({ purchases: [purchase, ...s.purchases] }))
-        sync('achat enregistré', () => db.purchases.save(purchase))
+        sync('achat enregistré', 'purchases.save', purchase)
         return purchase
       },
 
       updatePurchase: (id, data) => {
         set((s) => ({ purchases: s.purchases.map((p) => (p.id === id ? { ...p, ...data } : p)) }))
         const purchase = get().purchases.find((p) => p.id === id)
-        if (purchase) sync('achat modifié', () => db.purchases.save(purchase))
+        if (purchase) sync('achat modifié', 'purchases.save', purchase)
       },
 
       deletePurchase: (id) => {
         set((s) => ({ purchases: s.purchases.filter((p) => p.id !== id) }))
-        sync('achat supprimé', () => db.purchases.remove(id))
+        sync('achat supprimé', 'purchases.remove', id)
       },
 
       addPayment: (purchaseId, input) => {
@@ -76,7 +76,7 @@ export const usePurchaseStore = create<PurchaseState>()(
           ),
         }))
         const purchase = get().purchases.find((p) => p.id === purchaseId)
-        if (purchase) sync('paiement fournisseur', () => db.purchases.save(purchase))
+        if (purchase) sync('paiement fournisseur', 'purchases.save', purchase)
       },
     }),
     { name: 'electropro-purchases' },
