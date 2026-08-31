@@ -1,21 +1,11 @@
+import { BACKUP_KEYS } from '@/data/storageKeys'
+
 interface BackupShape {
   [key: string]: unknown
 }
 
 /** localStorage keys holding the whole local working copy of the shop. */
-const KEYS = [
-  'electropro-auth',
-  'electropro-products',
-  'electropro-purchases',
-  'electropro-sales',
-  'electropro-clients',
-  'electropro-suppliers',
-  'electropro-workers',
-  'electropro-expenses',
-  'electropro-settings',
-  'electropro-caisse',
-  'electropro-lang',
-]
+const KEYS = BACKUP_KEYS
 
 export const exportData = (): void => {
   const backup: BackupShape = {}

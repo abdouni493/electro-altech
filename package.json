@@ -14,7 +14,6 @@
     "svg-to-ico": "node ./scripts/svg-to-ico.js"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.111.0",
     "date-fns": "^3.6.0",
     "framer-motion": "^11.3.8",
     "html2canvas": "^1.4.1",

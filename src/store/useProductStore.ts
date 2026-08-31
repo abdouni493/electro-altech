@@ -2,15 +2,12 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Product } from '@/types'
 import { INITIAL_PRODUCTS, INITIAL_BRANDS, INITIAL_CATEGORIES } from '@/data/initialData'
-import db from '@/utils/api'
-import { sync, pull, reconcile, reconcileNames } from '@/utils/sync'
 import { uid } from '@/utils/helpers'
 
 interface ProductState {
   products: Product[]
   brands: string[]
   categories: string[]
-  loadFromServer?: () => Promise<void>
   addProduct: (data: Omit<Product, 'id' | 'createdAt'>) => Product
   updateProduct: (id: string, data: Partial<Product>) => void
   deleteProduct: (id: string) => void
@@ -34,48 +31,23 @@ interface ProductState {
 
 export const useProductStore = create<ProductState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       products: INITIAL_PRODUCTS,
       brands: INITIAL_BRANDS,
       categories: INITIAL_CATEGORIES,
 
-      loadFromServer: async () => {
-        const [products, categories, brands] = await Promise.all([
-          pull('produits', db.products.list),
-          pull('catégories', db.taxonomy.categories),
-          pull('marques', db.taxonomy.brands),
-        ])
-        set((s) => ({
-          products: reconcile(s.products, products, 'products.save', 'produit'),
-          categories: reconcileNames(
-            s.categories,
-            categories,
-            'taxonomy.addCategory',
-            'catégorie',
-          ),
-          brands: reconcileNames(s.brands, brands, 'taxonomy.addBrand', 'marque'),
-        }))
-      },
-
       addProduct: (data) => {
         const product: Product = { ...data, id: uid('p'), createdAt: new Date().toISOString() }
         set((s) => ({ products: [product, ...s.products] }))
-        sync('produit créé', 'products.save', product)
         return product
       },
 
-      updateProduct: (id, data) => {
-        set((s) => ({ products: s.products.map((p) => (p.id === id ? { ...p, ...data } : p)) }))
-        const product = get().products.find((p) => p.id === id)
-        if (product) sync('produit modifié', 'products.save', product)
-      },
+      updateProduct: (id, data) =>
+        set((s) => ({ products: s.products.map((p) => (p.id === id ? { ...p, ...data } : p)) })),
 
-      deleteProduct: (id) => {
-        set((s) => ({ products: s.products.filter((p) => p.id !== id) }))
-        sync('produit supprimé', 'products.remove', id)
-      },
+      deleteProduct: (id) => set((s) => ({ products: s.products.filter((p) => p.id !== id) })),
 
-      receiveStock: (productId, qty, patch) => {
+      receiveStock: (productId, qty, patch) =>
         set((s) => ({
           products: s.products.map((p) =>
             p.id === productId
@@ -96,35 +68,21 @@ export const useProductStore = create<ProductState>()(
                 }
               : p,
           ),
-        }))
-        const product = get().products.find((p) => p.id === productId)
-        if (product) sync('entrée de stock', 'products.save', product)
-      },
+        })),
 
-      reduceStock: (productId, qty) => {
+      reduceStock: (productId, qty) =>
         set((s) => ({
           products: s.products.map((p) =>
             p.id === productId ? { ...p, quantity: Math.max(0, p.quantity - qty) } : p,
           ),
-        }))
-        const product = get().products.find((p) => p.id === productId)
-        if (product) sync('sortie de stock', 'products.save', product)
-      },
+        })),
 
       addBrand: (name) =>
-        set((s) => {
-          if (s.brands.includes(name)) return s
-          sync('marque ajoutée', 'taxonomy.addBrand', name)
-          return { brands: [...s.brands, name] }
-        }),
+        set((s) => (s.brands.includes(name) ? s : { brands: [...s.brands, name] })),
 
       addCategory: (name) =>
-        set((s) => {
-          if (s.categories.includes(name)) return s
-          sync('catégorie ajoutée', 'taxonomy.addCategory', name)
-          return { categories: [...s.categories, name] }
-        }),
+        set((s) => (s.categories.includes(name) ? s : { categories: [...s.categories, name] })),
     }),
-    { name: 'electropro-products' },
+    { name: 'electropro-demo-products' },
   ),
 )

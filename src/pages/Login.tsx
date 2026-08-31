@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
@@ -15,11 +15,11 @@ import {
   Refrigerator,
   AirVent,
   Microwave,
-  Loader2,
-  WifiOff,
+  FlaskConical,
 } from 'lucide-react'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useTranslation } from '@/i18n/useTranslation'
+import { DEMO_ADMIN } from '@/data/initialData'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 
@@ -44,38 +44,9 @@ export const Login = () => {
   /** Page the guard bounced us from — signing in returns there, not to the dashboard. */
   const from = (location.state as { from?: string } | null)?.from
   const login = useAuthStore((s) => s.login)
+  const loginAsDemo = useAuthStore((s) => s.loginAsDemo)
   const createAdmin = useAuthStore((s) => s.createAdmin)
-  const checkAdminExists = useAuthStore((s) => s.checkAdminExists)
-  const remoteAdminExists = useAuthStore((s) => s.remoteAdminExists)
   const [showCreate, setShowCreate] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [checking, setChecking] = useState(true)
-
-  // Ask Supabase whether an administrator already exists, so the create button
-  // also disappears when the account was created elsewhere (SQL seed, another
-  // workstation, a fresh browser profile…).
-  useEffect(() => {
-    let cancelled = false
-    void checkAdminExists().finally(() => {
-      if (!cancelled) setChecking(false)
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [checkAdminExists])
-
-  /**
-   * Show the "Créer un compte Admin" button until Supabase confirms an
-   * administrator exists. Only a confirmed `true` hides it: while the answer is
-   * unknown the offer stays up, and the attempt then fails with a clear
-   * "Supabase injoignable" message rather than silently doing nothing.
-   */
-  const canCreateAdmin = !checking && remoteAdminExists !== true
-
-  // Collapse the form as soon as it must no longer be offered.
-  useEffect(() => {
-    if (!canCreateAdmin && showCreate) setShowCreate(false)
-  }, [canCreateAdmin, showCreate])
 
   const {
     register,
@@ -83,20 +54,24 @@ export const Login = () => {
     formState: { errors },
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
-  const onLogin = async (data: LoginForm) => {
-    setBusy(true)
-    const result = await login(data.identifier, data.password)
-    setBusy(false)
-    if (result.ok) {
-      toast.success(`${t('welcomeBack')}, ${result.user.fullName}`)
-      if (result.source === 'local') toast(t('offlineMode'), { icon: '📴' })
-      navigate(from ?? '/dashboard', { replace: true })
-    } else {
-      toast.error(result.reason === 'offline' ? t('loginOffline') : t('wrongCredentials'))
+  const onLogin = (data: LoginForm) => {
+    const result = login(data.identifier, data.password)
+    if (!result.ok) {
+      toast.error(t('wrongCredentials'))
+      return
     }
+    toast.success(`${t('welcomeBack')}, ${result.user.fullName}`)
+    navigate(from ?? '/dashboard', { replace: true })
   }
 
-  // create-account form (first administrator)
+  /** One click into the app as the demo administrator — no credentials to type. */
+  const onDemoLogin = () => {
+    const user = loginAsDemo()
+    toast.success(`${t('demoSignedIn')} — ${user.fullName}`, { icon: '🧪' })
+    navigate(from ?? '/dashboard', { replace: true })
+  }
+
+  // create-account form (a local administrator, stored in this browser)
   const createSchema = z
     .object({
       fullName: z.string().min(2),
@@ -110,34 +85,19 @@ export const Login = () => {
 
   const createForm = useForm<CreateForm>({ resolver: zodResolver(createSchema) })
 
-  const onCreate = async (data: CreateForm) => {
-    setBusy(true)
-    const result = await createAdmin({
+  const onCreate = (data: CreateForm) => {
+    const result = createAdmin({
       fullName: data.fullName,
       username: data.username,
       email: data.email,
       password: data.password,
     })
-    setBusy(false)
 
     if (!result.ok) {
-      // The account was NOT created — keep the button and the form visible.
-      toast.error(
-        result.reason === 'offline'
-          ? t('createAdminOffline')
-          : result.reason === 'exists'
-            ? t('adminAlreadyExists')
-            : result.reason === 'taken'
-              ? t('adminIdentifierTaken')
-              : result.reason === 'refused'
-                ? t('createAdminRefused')
-                : t('createAdminFailed'),
-      )
+      toast.error(t('adminIdentifierTaken'))
       return
     }
 
-    // Created correctly in Supabase: `remoteAdminExists` is now true, which
-    // hides the button for good — on this browser and on every other one.
     setShowCreate(false)
     createForm.reset()
     toast.success(t('accountCreated'))
@@ -201,6 +161,31 @@ export const Login = () => {
         <div className="glass rounded-3xl p-7 shadow-panel-lg">
           <p className="mb-5 text-center text-sm text-white/80">{t('loginSubtitle')}</p>
 
+          {/* Straight into the app with the demo administrator. It comes first
+              because it is the fastest way to reach every screen. */}
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={onDemoLogin}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-volt-shine px-4 py-3 text-sm font-bold text-steel-900 shadow-volt transition"
+          >
+            <FlaskConical size={18} />
+            {t('demoAccess')}
+          </motion.button>
+          <p className="mt-2 text-center text-[11px] leading-snug text-white/55">
+            {t('demoLoginHint')}
+          </p>
+          <p className="text-mono mt-1 text-center text-[11px] text-white/45">
+            {DEMO_ADMIN.email} · {DEMO_ADMIN.password}
+          </p>
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-white/15" />
+            <span className="text-[11px] uppercase tracking-wide text-white/40">{t('or')}</span>
+            <span className="h-px flex-1 bg-white/15" />
+          </div>
+
           <form onSubmit={handleSubmit(onLogin)} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-white/90">
@@ -233,41 +218,26 @@ export const Login = () => {
               {errors.password && <p className="mt-1 text-xs text-volt-light">{t('required')}</p>}
             </div>
 
-            <Button type="submit" variant="primary" size="lg" className="w-full" disabled={busy}>
-              {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
-              {busy ? t('connecting') : t('login')}
+            <Button type="submit" variant="primary" size="lg" className="w-full">
+              <LogIn size={18} />
+              {t('login')}
             </Button>
           </form>
 
-          {/* Create the very first administrator — hidden once one exists */}
-          {checking && (
-            <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-white/45">
-              <Loader2 size={13} className="animate-spin" />
-              {t('checkingAccounts')}
-            </p>
-          )}
-
-          {canCreateAdmin && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowCreate((v) => !v)}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-volt/40 bg-volt/10 px-4 py-2.5 text-sm font-semibold text-volt-light transition hover:bg-volt/20"
-              >
-                <UserPlus size={16} />
-                {t('createAdmin')}
-                <ChevronDown size={16} className={`transition ${showCreate ? 'rotate-180' : ''}`} />
-              </button>
-              {!showCreate && (
-                <p className="mt-2 text-center text-[11px] leading-snug text-white/50">
-                  {t('createAdminHint')}
-                </p>
-              )}
-            </>
-          )}
+          {/* Create another administrator — kept so the form itself is testable.
+              The account lives in this browser, like everything else here. */}
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-volt/40 bg-volt/10 px-4 py-2.5 text-sm font-semibold text-volt-light transition hover:bg-volt/20"
+          >
+            <UserPlus size={16} />
+            {t('createAdmin')}
+            <ChevronDown size={16} className={`transition ${showCreate ? 'rotate-180' : ''}`} />
+          </button>
 
           <AnimatePresence>
-            {showCreate && canCreateAdmin && (
+            {showCreate && (
               <motion.form
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
@@ -282,8 +252,8 @@ export const Login = () => {
                   <Input label={<span className="text-white/90">{t('password')}</span>} type="password" {...createForm.register('password')} error={createForm.formState.errors.password && t('required')} className="bg-white/90" />
                   <Input label={<span className="text-white/90">{t('confirmPassword')}</span>} type="password" {...createForm.register('confirm')} error={createForm.formState.errors.confirm?.message} className="bg-white/90" />
                 </div>
-                <Button type="submit" variant="eco" size="lg" className="w-full" disabled={busy}>
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : <UserPlus size={18} />}
+                <Button type="submit" variant="eco" size="lg" className="w-full">
+                  <UserPlus size={18} />
                   {t('createMyAdmin')}
                 </Button>
               </motion.form>
@@ -292,8 +262,8 @@ export const Login = () => {
         </div>
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[11px] text-white/45">
-          <WifiOff size={12} />
-          {t('offlineMode')}
+          <FlaskConical size={12} />
+          {t('demoModeHint')}
         </p>
       </motion.div>
     </div>

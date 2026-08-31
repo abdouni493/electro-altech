@@ -2,8 +2,6 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { InstallmentPlan, Payment, PaymentMethod, Sale } from '@/types'
 import { INITIAL_SALES } from '@/data/initialData'
-import db from '@/utils/api'
-import { sync, pull, reconcile } from '@/utils/sync'
 import { uid } from '@/utils/helpers'
 import { allocatePlan, sumPayments, syncSale } from '@/utils/installments'
 
@@ -20,7 +18,6 @@ export interface VersementInput {
 
 interface SalesState {
   sales: Sale[]
-  loadFromServer?: () => Promise<void>
   addSale: (data: Omit<Sale, 'id' | 'reference' | 'createdAt'>) => Sale
   updateSale: (id: string, data: Partial<Sale>) => void
   deleteSale: (id: string) => void
@@ -51,13 +48,6 @@ export const useSalesStore = create<SalesState>()(
     (set, get) => ({
       sales: INITIAL_SALES,
 
-      loadFromServer: async () => {
-        const sales = await pull('ventes', db.sales.list)
-        set((s) => ({
-          sales: reconcile(s.sales, sales && sales.map(recompute), 'sales.save', 'vente'),
-        }))
-      },
-
       addSale: (data) => {
         const sale: Sale = recompute({
           ...data,
@@ -66,20 +56,15 @@ export const useSalesStore = create<SalesState>()(
           createdAt: new Date().toISOString(),
         })
         set((s) => ({ sales: [sale, ...s.sales] }))
-        sync('vente enregistrée', 'sales.save', sale)
         return sale
       },
 
-      updateSale: (id, data) => {
-        set((s) => ({ sales: s.sales.map((x) => (x.id === id ? recompute({ ...x, ...data }) : x)) }))
-        const sale = get().sales.find((x) => x.id === id)
-        if (sale) sync('vente modifiée', 'sales.save', sale)
-      },
+      updateSale: (id, data) =>
+        set((s) => ({
+          sales: s.sales.map((x) => (x.id === id ? recompute({ ...x, ...data }) : x)),
+        })),
 
-      deleteSale: (id) => {
-        set((s) => ({ sales: s.sales.filter((x) => x.id !== id) }))
-        sync('vente supprimée', 'sales.remove', id)
-      },
+      deleteSale: (id) => set((s) => ({ sales: s.sales.filter((x) => x.id !== id) })),
 
       addPayment: (saleId, input) => {
         const payment: Payment = {
@@ -92,21 +77,14 @@ export const useSalesStore = create<SalesState>()(
         }
         set((s) => ({
           sales: s.sales.map((sale) =>
-            sale.id === saleId ? recompute({ ...sale, payments: [...sale.payments, payment] }) : sale,
+            sale.id === saleId
+              ? recompute({ ...sale, payments: [...sale.payments, payment] })
+              : sale,
           ),
         }))
-        sync('versement enregistré', 'versements.create', {
-          saleId,
-          id: payment.id,
-          amount: payment.amount,
-          paidAt: payment.date,
-          note: payment.note,
-          method: payment.method,
-          installmentId: payment.installmentId,
-        })
       },
 
-      updatePayment: (saleId, paymentId, input) => {
+      updatePayment: (saleId, paymentId, input) =>
         set((s) => ({
           sales: s.sales.map((sale) =>
             sale.id === saleId
@@ -127,39 +105,26 @@ export const useSalesStore = create<SalesState>()(
                 })
               : sale,
           ),
-        }))
-        sync('versement modifié', 'versements.update', {
-          id: paymentId,
-          amount: input.amount,
-          paidAt: input.date,
-          note: input.note,
-          method: input.method ?? 'cash',
-        })
-      },
+        })),
 
-      deletePayment: (saleId, paymentId) => {
+      deletePayment: (saleId, paymentId) =>
         set((s) => ({
           sales: s.sales.map((sale) =>
             sale.id === saleId
               ? recompute({ ...sale, payments: sale.payments.filter((p) => p.id !== paymentId) })
               : sale,
           ),
-        }))
-        sync('versement supprimé', 'versements.remove', paymentId)
-      },
+        })),
 
-      setFacility: (saleId, plan) => {
+      setFacility: (saleId, plan) =>
         set((s) => ({
           sales: s.sales.map((sale) => {
             if (sale.id !== saleId) return sale
             const paid = sumPayments(sale.payments)
             return { ...sale, paid, facility: plan ? allocatePlan(plan, paid) : undefined }
           }),
-        }))
-        const sale = get().sales.find((x) => x.id === saleId)
-        if (sale) sync('plan de facilité', 'sales.save', sale)
-      },
+        })),
     }),
-    { name: 'electropro-sales' },
+    { name: 'electropro-demo-sales' },
   ),
 )

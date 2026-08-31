@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { Bell, ChevronRight, Globe, LogOut, AlertTriangle, CalendarClock, CalendarX, HandCoins, Menu } from 'lucide-react'
-import { SyncBadge } from './SyncBadge'
+import { DemoBadge } from './DemoBadge'
 import { useTranslation } from '@/i18n/useTranslation'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useProductStore } from '@/store/useProductStore'
@@ -93,8 +93,8 @@ export const Header = ({ onMenuClick, sidebarOpen }: HeaderProps) => {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {/* Are the changes on screen actually saved? */}
-        <SyncBadge />
+        {/* No database behind this build — say so, and offer a reset. */}
+        <DemoBadge />
 
         {/* Language */}
         <motion.button

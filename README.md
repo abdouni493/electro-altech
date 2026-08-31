@@ -1,12 +1,19 @@
 # ElectroPro — Gestion de Magasin d'Électroménager
 
-Application complète de gestion pour un magasin d'électroménager (Tlemcen), construite en
-**React 18 + TypeScript + Vite** et connectée à **Supabase** (PostgreSQL + Auth).
-Interface bilingue **Français / Arabe (RTL)**, identité visuelle « acier · bleu électrique ·
-ambre voltage », animations Framer Motion.
+Application complète de gestion pour un magasin d'électroménager, construite en
+**React 18 + TypeScript + Vite**. Interface bilingue **Français / Arabe (RTL)**, identité
+visuelle « acier · bleu électrique · ambre voltage », animations Framer Motion.
 
-L'application est **local-first** : elle fonctionne même hors connexion (état persisté
-localement via Zustand) et synchronise Supabase en arrière-plan.
+> ## 🧪 Build de démonstration — aucune base de données
+>
+> Cette version tourne **entièrement dans le navigateur** : pas de Supabase, pas d'API,
+> pas de serveur, aucun appel réseau. Toutes les interfaces sont alimentées par le jeu de
+> **données constantes** de `src/data/initialData.ts`, chargé au démarrage dans les stores
+> Zustand puis conservé dans le `localStorage` du navigateur.
+>
+> Ce qui est modifié pendant une session (produit ajouté, versement encaissé, employé
+> créé…) reste donc dans ce navigateur uniquement, et le badge **Mode démo** de l'en-tête
+> permet de tout remettre à l'état initial en un clic.
 
 ## Démarrage
 
@@ -31,55 +38,64 @@ npm run svg-to-ico # régénère electropro.ico depuis public/favicon.svg
 
 Pour (re)créer le raccourci du Bureau : lancer `create_shortcut.bat`.
 
-## Base de données — installation Supabase
-
-1. Ouvrir le projet Supabase → **SQL Editor** → *New query*
-2. Coller **`electropro_supabase.sql`** en entier, puis *Run*
-3. Le script crée les tables, les vues, les fonctions RPC (une par action de bouton)
-   et la sécurité par ligne (RLS). Il **ne crée aucun compte** : le premier
-   administrateur est créé depuis l'écran de connexion (voir ci-dessous).
-
-La connexion est configurée dans `.env` (modèle : `.env.example`) :
-
-```
-VITE_SUPABASE_URL=https://votre-projet.supabase.co
-VITE_SUPABASE_ANON_KEY=…
-```
+Aucune variable d'environnement n'est nécessaire : il n'y a rien à configurer.
 
 ## Connexion
 
-### Premier démarrage — créer le compte Admin
+### Accès démo en un clic
 
-Tant qu'aucun administrateur n'existe dans Supabase, l'écran de connexion affiche
-**« Créer un compte Admin »**. Renseignez le formulaire : le compte est créé dans
-Supabase Auth avec toutes les permissions, la session s'ouvre, et le bouton
-**disparaît définitivement** — sur ce navigateur comme sur tous les autres, puisque la
-visibilité dépend de `admin_exists()` côté Supabase et non d'un état local.
+L'écran de connexion affiche en premier le bouton **« Accès Démo Admin »** : il ouvre
+l'application avec le compte administrateur de démonstration (toutes les permissions),
+sans rien saisir. C'est la façon la plus rapide d'atteindre les douze interfaces.
 
-Le compte n'est jamais créé en local uniquement : si Supabase est injoignable, la
-création échoue avec un message explicite et l'option reste proposée. Un administrateur
-« fantôme » qui n'existerait que dans un navigateur masquerait le bouton alors que
-personne ne pourrait se connecter ailleurs.
+### Comptes de démonstration
 
-Ensuite, la connexion se fait par **e-mail ou nom d'utilisateur**.
+Les mêmes identifiants fonctionnent aussi dans le formulaire de connexion (e-mail **ou**
+nom d'utilisateur) — ils servent à tester le système de permissions :
 
-> Aucun mot de passe n'est écrit dans ce dépôt : c'est voulu. N'ajoutez pas de compte de
-> démonstration dans `electropro_supabase.sql`, le fichier est versionné et tout mot de
-> passe y serait public.
->
-> Les versions précédentes du script créaient quatre comptes de démo
-> (`admin@electropro.dz`, `caissier@…`, `vendeur@…`, `magasinier@…`) dont les mots de
-> passe étaient publiés ici. Si votre projet Supabase les contient encore, exécutez
-> **`scripts/reset-demo-accounts.sql`** dans le SQL Editor pour les supprimer, puis
-> créez votre administrateur depuis l'écran de connexion.
+| Compte          | Identifiant             | Mot de passe | Permissions                                   |
+| --------------- | ----------------------- | ------------ | --------------------------------------------- |
+| Administrateur  | `admin@electropro.dz`   | `demo1234`   | Toutes                                        |
+| Vendeur         | `vendeur@electropro.dz` | `demo1234`   | Stock (lecture), POS, Ventes, Clients          |
+| Caissier        | `caisse@electropro.dz`  | `demo1234`   | POS, Ventes (encaissement), Caisse             |
+
+Ces mots de passe sont volontairement publics : ils n'ouvrent qu'un jeu de données fictif
+stocké dans le navigateur, jamais un système réel.
 
 ### Comptes employés
 
-Ils sont créés depuis l'application, une fois connecté en administrateur :
-**Employés** → fiche employé → activer *Compte de connexion*, puis régler les
-permissions module par module (voir · créer · modifier · supprimer · imprimer ·
-encaisser). Un employé ne peut pas créer de compte : `create_app_account` refuse tout
-appel qui ne vient pas d'un administrateur connecté.
+Toujours créés depuis l'application : **Employés** → fiche employé → activer *Compte de
+connexion*, puis régler les permissions module par module (voir · créer · modifier ·
+supprimer · imprimer · encaisser). Le compte est immédiatement utilisable sur l'écran de
+connexion. Le bouton **« Créer un compte Admin »** de l'écran de connexion reste
+disponible et crée, lui aussi, un compte local.
+
+## Jeu de données de test
+
+`src/data/initialData.ts` couvre chaque écran, avec des dates recalculées à chaque
+ouverture **par rapport au jour courant** — le tableau de bord, les rapports et les
+alertes ne sont donc jamais vides :
+
+| Interface     | Contenu de démonstration                                                                |
+| ------------- | --------------------------------------------------------------------------------------- |
+| Stock         | 14 produits, 6 catégories, 7 marques — dont 3 en rupture/seuil et 2 avec péremption      |
+| Achats        | 5 factures fournisseurs : une réglée, deux partielles, une impayée                        |
+| Ventes / POS  | 8 ventes : comptant, partielles, impayée, vente de passage, 2 ventes par facilité         |
+| Clients       | 6 clients, avec dettes, versements et échéanciers                                         |
+| Fournisseurs  | 4 fournisseurs avec soldes                                                                |
+| Employés      | 5 employés (mensuel / journalier), acomptes, absences, salaires payés, 1 archivé          |
+| Dépenses      | 6 dépenses réparties sur deux mois                                                        |
+| Caisse        | 6 mouvements (fond de caisse, apports, versements banque)                                 |
+| Paramètres    | En-tête magasin complet (NIF · NIS · RC · Article) pour l'impression                      |
+
+Les alertes sont provoquées volontairement : un produit périmé, un autre expirant sous
+18 jours, trois lignes de stock sous le seuil, une mensualité **en retard de 12 jours** et
+une autre **à échéance sous 4 jours**.
+
+### Réinitialiser
+
+Badge **Mode démo** de l'en-tête → *Réinitialiser*. Les clés `electropro-demo-*` du
+`localStorage` sont vidées et la page rechargée sur le jeu de données d'origine.
 
 ## Modules
 
@@ -123,49 +139,44 @@ tableau de bord et dans la cloche de notifications.
 
 ## Stack
 
-React Router v6 · Zustand (persist) · Supabase JS · React Hook Form + Zod · Recharts ·
-Framer Motion · date-fns · lucide-react · react-hot-toast · JsBarcode · react-to-print ·
-TailwindCSS.
+React Router v6 · Zustand (persist) · React Hook Form + Zod · Recharts · Framer Motion ·
+date-fns · lucide-react · react-hot-toast · JsBarcode · react-to-print · TailwindCSS.
 
 ## Structure
 
 ```
-electropro_supabase.sql   schéma complet + comptes de connexion (à exécuter dans Supabase)
 run-electropro.bat        lanceur Windows
 create_shortcut.bat/.vbs  création du raccourci Bureau
 electropro.ico            icône de l'application
 src/
 ├── i18n/          traductions FR/AR + hook useTranslation
-├── store/         stores Zustand (auth, products, sales, ...) + sync Supabase
-├── data/          valeurs initiales
+├── store/         stores Zustand (auth, products, sales, ...) — état local uniquement
+├── data/          initialData.ts : tout le jeu de données constant + comptes démo
 ├── types/         interfaces TypeScript (dont Installment / InstallmentPlan)
-├── components/    layout (sidebar, header) + ui + shared (barcode, impression, paiement)
+├── components/    layout (sidebar, header, badge démo) + ui + shared (barcode,
+│                  impression, paiement)
 ├── pages/         une page par module de la sidebar
-└── utils/         supabase.ts · api.ts (accès données) · installments.ts (facilités)
-                   calculations.ts · helpers.ts · sync.ts (file d'attente) ·
+└── utils/         installments.ts (facilités) · calculations.ts · helpers.ts ·
                    useMediaQuery.ts · export.ts
 ```
 
-## Synchronisation des données
+## Persistance
 
-L'application est *local-first* : l'état Zustand persisté est la copie de travail, Supabase
-est la référence. Trois règles garantissent qu'aucune donnée n'est perdue.
+Chaque store Zustand écrit son état sous une clé `electropro-demo-*` du `localStorage` :
 
-1. **Toute écriture passe par une file d'attente persistée** (`localStorage`, clé
-   `electropro-outbox`). Une écriture refusée — hors ligne, session expirée — y reste et est
-   rejouée automatiquement (retour du réseau, retour sur l'onglet, toutes les 60 s, ou en
-   cliquant l'indicateur du bandeau). Elle survit à un rechargement de la page.
-2. **Une lecture ne supprime jamais des enregistrements locaux.** La RLS répond à une requête
-   non authentifiée par une liste *vide* et non par une erreur : « le serveur n'a rien renvoyé »
-   est donc traité comme « cet appareil détient la seule copie », et les lignes locales sont
-   envoyées au serveur au lieu d'être écrasées.
-3. **La session Supabase et le store d'authentification n'utilisent plus la même clé de
-   stockage** (`electropro-sb-session` et `electropro-auth`). Elles s'écrasaient mutuellement :
-   la session était détruite à chaque changement d'état, toutes les écritures étaient alors
-   rejetées par la RLS et l'application vidait ses propres données au rechargement suivant.
+```
+electropro-demo-auth        electropro-demo-purchases   electropro-demo-caisse
+electropro-demo-products    electropro-demo-sales       electropro-demo-settings
+electropro-demo-clients     electropro-demo-workers
+electropro-demo-suppliers   electropro-demo-expenses
+```
 
-L'indicateur nuage du bandeau indique en permanence si tout est enregistré, combien
-d'écritures restent en attente, ou si la connexion est perdue.
+La langue choisie est stockée à part, sous `electropro-lang` : c'est une préférence
+d'affichage, pas une donnée de démonstration, et la réinitialisation ne la touche pas.
+
+Au premier chargement — clé absente — le store part du jeu de données constant. Ensuite,
+c'est la copie du navigateur qui est relue, ce qui permet de dérouler un scénario complet
+(vente → versement → rapport) sans rien perdre au rechargement.
 
 ## Notes
 
@@ -175,6 +186,5 @@ d'écritures restent en attente, ou si la connexion est perdue.
 - **Impression** : factures d'achat/vente, relevés de versements et rapports A4 avec
   en-tête du magasin (NIF/NIS/RC).
 - **Codes-barres** : génération EAN-13 + impression depuis la fiche produit.
-- Pour repartir de zéro localement : vider le `localStorage` (clés `electropro-*`).
-- Le dossier `server/` contient l'ancienne API locale Express ; il n'est plus utilisé
-  depuis le passage à Supabase.
+- Pour repartir de zéro : badge **Mode démo** → *Réinitialiser*, ou vider les clés
+  `electropro-demo-*` du `localStorage`.

@@ -2,13 +2,10 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Purchase, Payment, PaymentMethod } from '@/types'
 import { INITIAL_PURCHASES } from '@/data/initialData'
-import db from '@/utils/api'
-import { sync, pull, reconcile } from '@/utils/sync'
 import { uid, round2 } from '@/utils/helpers'
 
 interface PurchaseState {
   purchases: Purchase[]
-  loadFromServer?: () => Promise<void>
   addPurchase: (data: Omit<Purchase, 'id' | 'reference' | 'createdAt'>) => Purchase
   updatePurchase: (id: string, data: Partial<Purchase>) => void
   deletePurchase: (id: string) => void
@@ -32,11 +29,6 @@ export const usePurchaseStore = create<PurchaseState>()(
     (set, get) => ({
       purchases: INITIAL_PURCHASES,
 
-      loadFromServer: async () => {
-        const purchases = await pull('achats', db.purchases.list)
-        set((s) => ({ purchases: reconcile(s.purchases, purchases, 'purchases.save', 'achat') }))
-      },
-
       addPurchase: (data) => {
         const purchase: Purchase = {
           ...data,
@@ -45,20 +37,13 @@ export const usePurchaseStore = create<PurchaseState>()(
           createdAt: new Date().toISOString(),
         }
         set((s) => ({ purchases: [purchase, ...s.purchases] }))
-        sync('achat enregistré', 'purchases.save', purchase)
         return purchase
       },
 
-      updatePurchase: (id, data) => {
-        set((s) => ({ purchases: s.purchases.map((p) => (p.id === id ? { ...p, ...data } : p)) }))
-        const purchase = get().purchases.find((p) => p.id === id)
-        if (purchase) sync('achat modifié', 'purchases.save', purchase)
-      },
+      updatePurchase: (id, data) =>
+        set((s) => ({ purchases: s.purchases.map((p) => (p.id === id ? { ...p, ...data } : p)) })),
 
-      deletePurchase: (id) => {
-        set((s) => ({ purchases: s.purchases.filter((p) => p.id !== id) }))
-        sync('achat supprimé', 'purchases.remove', id)
-      },
+      deletePurchase: (id) => set((s) => ({ purchases: s.purchases.filter((p) => p.id !== id) })),
 
       addPayment: (purchaseId, input) => {
         const payment: Payment = {
@@ -75,10 +60,8 @@ export const usePurchaseStore = create<PurchaseState>()(
               : p,
           ),
         }))
-        const purchase = get().purchases.find((p) => p.id === purchaseId)
-        if (purchase) sync('paiement fournisseur', 'purchases.save', purchase)
       },
     }),
-    { name: 'electropro-purchases' },
+    { name: 'electropro-demo-purchases' },
   ),
 )
